@@ -1,50 +1,38 @@
 # capiodata
 
-I-O DATA 製アナログビデオキャプチャ（**GV-USB2** `04bb:0532` / **GV-MC/TZ** `04bb:0518`）を、カーネルドライバ不要・ユーザー空間で制御するためのクロスプラットフォームライブラリ、CLI、および OBS Studio プラグインです。
+I-O DATA 製アナログビデオキャプチャ（**GV-USB2** / **GV-MC/TZ**）をカーネルドライバなしで制御するためのユーザー空間ライブラリ、CLI、および OBS Studio プラグインです。
 
-Windows 11 ではドライバ署名無効化やコア分離（メモリ整合性）の解除を行わず、**Zadig で WinUSB を割り当てるだけ**で動作させる設計です。Linux でもカーネルモジュールをビルドせず `libusb-1.0` だけで動作します。
+Windows 11 ではドライバ署名の無効化やコア分離（メモリ整合性 / HVCI）の解除を行わず、**Zadig で Microsoft 純正の WinUSB を割り当てる**構成で動作します。Linux でもカーネルモジュールをビルドせず、`libusb-1.0` のみで動作します。
 
-## 構成
+## 対応機種と検証状況
 
-- `core/`: OBS 非依存の制御ライブラリ（`libcapiodata`）
-  - `usb_libusb.c`: Linux 全般 ＋ Windows GV-MC/TZ（Bulk / Control）向け
-  - `usb_winusb.c`: Windows GV-USB2（Isochronous）向け WinUSB API 実装
-  - `gvusb2.c`: STK1150 + TW9910 制御および YUY2 インターレース復元
-  - `gvmctz.c`: NEC μPD6115x 制御・`AvFrontUSB.sys` からの FW 動的抽出・Bulk IN 受信
-- `cli/`: 単体検証・FFmpeg / `v4l2loopback` パイプ出力用 CLI（`capiodata-cli`）
-- `obs-plugin/`: OBS Studio ソースプラグイン（`capiodata-obs`）
-- `udev/99-capiodata.rules`: Linux 向け一般ユーザー権限設定
+| 機種 | USB VID:PID | 転送方式 | 実機での確認状況 |
+| :--- | :--- | :--- | :--- |
+| **GV-USB2** | `04bb:0532` | Control + Isochronous IN (`EP 0x82`)<br>音声は UAC 1.0 標準ドライバ | STK1150 初期化・I2C 経由での TW9910 応答まで確認済み<br>映像入力を使った描画確認は未実施 |
+| **GV-MC/TZ** | `04bb:0518` | Control + Bulk IN (`EP 0x82`)<br>ハードウェア MPEG-2 エンコーダ | ボードリセット・SDRAM 初期化・FW1/FW2 転送・エンコーダ FW 起動（`reg 0x0002 = 0x01`）まで確認済み<br>映像入力を使ったストリーム描画確認は未実施 |
 
-## ビルド方法
+## ドキュメント
 
-### Linux (Ubuntu / Debian)
-```bash
-sudo apt install cmake ninja-build libusb-1.0-0-dev
-# OBS プラグインもビルドする場合: sudo apt install libobs-dev
-cmake -B build -G Ninja
-cmake --build build
+導入手順と詳しい使い方は `docs/` に分けています。
+
+- [Windows 11 導入ガイド（Zadig / WinUSB・ファームウェア準備）](docs/INSTALL-WINDOWS.md)
+- [Linux 導入ガイド（ビルド・udev 設定・OBS プラグイン配置）](docs/INSTALL-LINUX.md)
+- [使い方（CLI・OBS プラグイン・疎通テスト）](docs/USAGE.md)
+- [トラブルシューティング](docs/TROUBLESHOOTING.md)
+- [USB プロトコル・ハードウェア解析仕様](docs/PROTOCOL.md)
+
+## リポジトリ構成
+
+```text
+capiodata/
+├── core/         # OBS 非依存の制御ライブラリ (libcapiodata)
+├── cli/          # スタンドアロン CLI (capiodata-cli) と Python 疎通プローブ
+├── obs-plugin/   # OBS Studio ソースプラグイン (capiodata-obs)
+├── udev/         # Linux 一般ユーザー権限用 udev ルール
+└── docs/         # 導入ガイド・使い方・プロトコル仕様書
 ```
 
-udev ルールを適用すると `sudo` なしで実機にアクセスできます。
-```bash
-sudo cp udev/99-capiodata.rules /etc/udev/rules.d/
-sudo udevadm control --reload-rules && sudo udevadm trigger
-```
+## 注意事項・免責
 
-### Windows 11 (Zadig + WinUSB)
-1. **Zadig** を起動し、対象デバイスのドライバを **WinUSB** に差し替える
-   - **GV-MC/TZ (`04bb:0518`)**: デバイス本体に WinUSB を適用
-   - **GV-USB2 (`04bb:0532`)**: 映像側の **`MI_00` (Interface 0) のみ** に WinUSB を適用（音声側は Windows 標準 USB Audio ドライバのまま維持）
-2. CMake でビルド（`libusb-1.0` と OBS SDK を指定）し、生成された `capiodata-obs.dll` を OBS の `obs-plugins/64bit/` に配置
-
-## CLI 使用例
-
-```bash
-# GV-USB2 (720x480 YUY2) を ffplay でプレビュー
-./build/capiodata-cli --device gvusb2 --input composite --out - | \
-  ffplay -f rawvideo -pixel_format yuyv422 -video_size 720x480 -framerate 29.97 -
-
-# GV-MC/TZ (MPEG-2 ストリーム) を ffplay でプレビュー
-./build/capiodata-cli --device gvmctz --input composite --fw /path/to/AvFrontUSB.sys --out - | \
-  ffplay -
-```
+- GV-MC/TZ の動作には、公式ドライバパッケージ（`gvmctz101.exe`）に含まれる `AvFrontUSB.sys`（x64 版）が必要です。ファームウェア本体はこのリポジトリには含めず、利用者が手元の `AvFrontUSB.sys` を指定して実行時に抽出する方式をとっています。
+- 非公式の解析実装のため、本ソフトウェアの使用によって生じた損害については責任を負いません。
