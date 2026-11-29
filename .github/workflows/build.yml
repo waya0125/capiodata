@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  schedule:
+    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 jobs:
@@ -61,10 +63,16 @@ jobs:
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_OBS_PLUGIN=OFF
           cmake --build build
 
+      - name: Bundle runtime DLLs
+        run: |
+          mkdir -p build/dist
+          cp build/capiodata-cli.exe build/dist/
+          ldd build/capiodata-cli.exe | awk '/\/ucrt64\/bin\// {print $3}' | sort -u | xargs -r -I{} cp -u {} build/dist/
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: capiodata-windows-x86_64
           path: |
-            build/capiodata-cli.exe
+            build/dist/
             build/libcapiodata.a
