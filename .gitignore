@@ -1,0 +1,10 @@
+build/
+*.o
+*.a
+*.so
+*.dll
+*.exe
+*.sys
+*.cat
+*.inf
+.DS_Store

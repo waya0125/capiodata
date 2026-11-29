@@ -1,0 +1,5 @@
+# I-O DATA GV-USB2 (04bb:0532)
+SUBSYSTEM=="usb", ATTR{idVendor}=="04bb", ATTR{idProduct}=="0532", MODE="0660", GROUP="plugdev"
+
+# I-O DATA GV-MC/TZ (04bb:0518)
+SUBSYSTEM=="usb", ATTR{idVendor}=="04bb", ATTR{idProduct}=="0518", MODE="0660", GROUP="plugdev"
