@@ -50,16 +50,19 @@ target_include_directories(capiodata
 if(LIBUSB_FOUND)
     target_link_libraries(capiodata PUBLIC PkgConfig::LIBUSB)
 elseif(WIN32)
-    # Windows builds can pass -DLIBUSB_INCLUDE_DIR=... -DLIBUSB_LIBRARY=...
+    # Windows builds without pkg-config can pass -DLIBUSB_INCLUDE_DIR=... -DLIBUSB_LIBRARY=...
     if(DEFINED LIBUSB_INCLUDE_DIR)
         target_include_directories(capiodata PRIVATE ${LIBUSB_INCLUDE_DIR})
     endif()
     if(DEFINED LIBUSB_LIBRARY)
         target_link_libraries(capiodata PUBLIC ${LIBUSB_LIBRARY})
     endif()
-    target_link_libraries(capiodata PUBLIC winusb setupapi)
 else()
     message(WARNING "libusb-1.0 development headers not found (install libusb-1.0-0-dev)")
+endif()
+
+if(WIN32)
+    target_link_libraries(capiodata PUBLIC winusb setupapi)
 endif()
 
 if(UNIX)
